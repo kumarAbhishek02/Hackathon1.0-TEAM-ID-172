@@ -1,0 +1,241 @@
+<div class="workspace" [class.profile-open]="showProfile() && activePeer()" [class.thread-open]="mobileThread()">
+  <nav class="rail" aria-label="Workspace">
+    <div class="rail-main">
+      <div class="brand-mark" aria-hidden="true"><app-icon name="logo" [size]="27" /></div>
+      <div class="rail-links">
+        <button type="button" class="rail-button" [class.selected]="tab() === 'messages'" [attr.aria-current]="tab() === 'messages' ? 'page' : null" aria-label="Messages" title="Messages" (click)="changeTab('messages')">
+          <app-icon name="message" [size]="21" />
+          @if (totalUnread() > 0) { <span class="rail-indicator" aria-hidden="true"></span> }
+        </button>
+        <button type="button" class="rail-button" [class.selected]="tab() === 'people'" [attr.aria-current]="tab() === 'people' ? 'page' : null" aria-label="People" title="People" (click)="changeTab('people')">
+          <app-icon name="users" [size]="22" />
+        </button>
+      </div>
+    </div>
+    <button type="button" class="rail-button rail-exit" [attr.aria-label]="isDemo() ? 'Log in' : 'Log out'" [title]="isDemo() ? 'Log in' : 'Log out'" (click)="leave.emit()">
+      <app-icon [name]="isDemo() ? 'login' : 'logout'" [size]="21" />
+    </button>
+  </nav>
+
+  <aside class="inbox" [attr.aria-label]="tab() === 'messages' ? 'Message inbox' : 'People directory'">
+    <div class="inbox-top">
+      <div class="wordmark">leafline<span>.</span></div>
+      <div class="inbox-title">
+        <div>
+          <p class="section-label">{{ tab() === 'messages' ? 'Your inbox' : 'Directory' }}</p>
+          <h1>{{ tab() === 'messages' ? 'Messages' : 'People' }}</h1>
+        </div>
+        @if (tab() === 'messages') {
+          <button type="button" class="compose-button" aria-label="New message" title="New message" (click)="changeTab('people')">
+            <app-icon name="plus" [size]="23" />
+          </button>
+        }
+      </div>
+      <div class="search-box">
+        <app-icon name="search" [size]="18" />
+        <input type="search" [value]="query()" (input)="updateQuery($any($event.target).value)" [placeholder]="tab() === 'messages' ? 'Search conversations' : 'Find someone to message'" [attr.aria-label]="tab() === 'messages' ? 'Search conversations' : 'Search people'" maxlength="80" />
+        @if (query()) {
+          <button type="button" class="search-clear" aria-label="Clear search" title="Clear search" (click)="updateQuery('')"><app-icon name="x" [size]="15" /></button>
+        }
+      </div>
+    </div>
+
+    @if (tab() === 'messages') {
+      <div class="list-heading">
+        <span>Conversations</span>
+        @if (totalUnread() > 0) { <span class="unread-total">{{ totalUnread() > 99 ? '99+' : totalUnread() }} unread</span> }
+      </div>
+      <ul class="person-list" aria-label="Conversations">
+        @for (conversation of filteredConversations(); track conversation.person.id) {
+          <li>
+            <button type="button" class="person-row" [class.active]="activePeer()?.id === conversation.person.id" [attr.aria-current]="activePeer()?.id === conversation.person.id ? 'true' : null" (click)="selectPerson(conversation.person)">
+              <span class="person-avatar"><app-avatar [person]="conversation.person" [size]="46" />
+                @if (isDemo() && conversation.person.name === 'Maya Chen') { <span class="avatar-status" aria-hidden="true"></span> }
+              </span>
+              <span class="person-copy">
+                <span class="person-name">{{ conversation.person.name }}</span>
+                <span class="person-preview" [class.unread-preview]="conversation.unread > 0">
+                  @if (conversation.lastMessage.senderId === user().id) { <span class="from-you">You: </span> }{{ conversation.lastMessage.text }}
+                </span>
+              </span>
+              <span class="person-meta">
+                <time [attr.datetime]="conversation.lastMessage.createdAt">{{ sideTime(conversation.lastMessage.createdAt) }}</time>
+                @if (conversation.unread > 0) { <span class="unread-count" [attr.aria-label]="conversation.unread + ' unread'">{{ conversation.unread > 99 ? '99+' : conversation.unread }}</span> }
+              </span>
+            </button>
+          </li>
+        } @empty {
+          <li class="list-empty">
+            <span class="list-empty-icon"><app-icon [name]="query() ? 'search' : 'message'" [size]="21" /></span>
+            <strong>{{ query() ? 'No matching conversations' : 'No messages yet' }}</strong>
+            <p>{{ query() ? 'Try another name or search term.' : 'Find someone to start a conversation.' }}</p>
+            @if (!query()) {
+              <button type="button" class="quiet-action" (click)="changeTab('people')">Find people</button>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="list-heading"><span>{{ query() ? 'Search results' : 'People on Leafline' }}</span></div>
+      <ul class="person-list" aria-label="People" [attr.aria-busy]="directoryLoading()">
+        @if (directoryLoading() && !filteredPeople().length) {
+          <li class="list-empty" role="status">Loading people…</li>
+        } @else {
+          @for (person of filteredPeople(); track person.id) {
+            <li>
+              <button type="button" class="person-row directory-row" [class.active]="activePeer()?.id === person.id" (click)="selectPerson(person)">
+                <span class="person-avatar"><app-avatar [person]="person" [size]="46" /></span>
+                <span class="person-copy"><span class="person-name">{{ person.name }}</span><span class="person-preview directory-handle">{{ person.handle.startsWith('@') ? person.handle : '@' + person.handle }}</span></span>
+                <app-icon class="directory-action" name="message" [size]="17" />
+              </button>
+            </li>
+          } @empty {
+            <li class="list-empty">
+              <span class="list-empty-icon"><app-icon [name]="query() ? 'search' : 'users'" [size]="21" /></span>
+              <strong>{{ query() ? 'No matching people' : 'No other members yet' }}</strong>
+              <p>{{ query() ? 'Try another name or username.' : 'People appear here once they create an account.' }}</p>
+            </li>
+          }
+          @if (directoryHasMore()) {
+            <li class="directory-more"><button type="button" class="quiet-action" [disabled]="directoryLoading()" (click)="loadMorePeople()">{{ directoryLoading() ? 'Loading…' : 'Load more people' }}</button></li>
+          }
+        }
+      </ul>
+    }
+
+    <div class="inbox-footer">
+      <div class="account">
+        <app-avatar [person]="user()" [size]="38" />
+        <div class="account-copy">
+          <strong>{{ user().name }}</strong>
+          <span>{{ isDemo() ? 'Demo workspace' : (user().handle.startsWith('@') ? user().handle : '@' + user().handle) }}</span>
+        </div>
+      </div>
+      @if (isDemo()) {
+        <div class="account-actions">
+          <button type="button" class="signup-button" (click)="createAccount.emit()">Create account</button>
+          <button type="button" class="login-button" (click)="leave.emit()">Log in</button>
+        </div>
+      }
+    </div>
+  </aside>
+
+  <main class="thread" aria-label="Conversation">
+    @if (activePeer(); as peer) {
+      <header class="thread-header">
+        <button type="button" class="icon-button mobile-back" aria-label="Back to inbox" title="Back to inbox" (click)="showList()"><app-icon name="arrow-left" [size]="21" /></button>
+        <span class="person-avatar header-avatar"><app-avatar [person]="peer" [size]="46" /></span>
+        <div class="thread-person">
+          <h2>{{ peer.name }}</h2>
+          @if (isDemo() && peer.name === 'Maya Chen') {
+            <span class="thread-status online"><span></span>Online now</span>
+          } @else {
+            <span class="thread-status">{{ peer.handle.startsWith('@') ? peer.handle : '@' + peer.handle }}</span>
+          }
+        </div>
+        <button type="button" class="icon-button profile-toggle" [class.toggled]="showProfile()" [attr.aria-expanded]="showProfile()" [attr.aria-controls]="showProfile() ? 'contact-info' : null" [attr.aria-label]="showProfile() ? 'Hide contact info' : 'Show contact info'" [title]="showProfile() ? 'Hide contact info' : 'Show contact info'" (click)="toggleProfile()"><app-icon name="panel" [size]="21" /></button>
+      </header>
+
+      <div class="message-scroll" #messageScroll role="log" aria-label="Message history" [attr.aria-busy]="loading()">
+        <div class="message-stack">
+          @if (hasMore()) {
+            <button type="button" class="load-older" [disabled]="historyLoading()" (click)="loadOlder()">{{ historyLoading() ? 'Loading…' : 'Load earlier messages' }}</button>
+          }
+          @if (loading() && !messages().length) {
+            <div class="thread-empty" role="status"><span class="thread-empty-mark"><app-icon name="message" [size]="26" /></span><p>Loading conversation…</p></div>
+          } @else {
+            @for (message of messages(); track message.id; let index = $index) {
+              @if (index === 0 || !sameDay(messages()[index - 1].createdAt, message.createdAt)) {
+                <div class="date-divider"><span>{{ dayLabel(message.createdAt) }}</span></div>
+              }
+              <div class="message-row" [class.outgoing]="message.senderId === user().id" [class.message-first]="isFirstInGroup(index)">
+                @if (message.senderId !== user().id) {
+                  <span class="message-avatar">
+                    @if (isFirstInGroup(index)) { <app-avatar [person]="peer" [size]="33" /> }
+                  </span>
+                }
+                <div class="message-content">
+                  @if (message.senderId !== user().id && isFirstInGroup(index)) { <div class="message-author">{{ peer.name }}</div> }
+                  <div class="message-bubble">{{ message.text }}</div>
+                  <div class="message-time">
+                    <time [attr.datetime]="message.createdAt">{{ shortTime(message.createdAt) }}</time>
+                    @if (message.senderId === user().id) { <app-icon name="check" [size]="13" /> }
+                  </div>
+                </div>
+              </div>
+            } @empty {
+              <div class="thread-empty">
+                <span class="thread-empty-mark"><app-icon name="message" [size]="26" /></span>
+                <h3>Say hello to {{ peer.name }}</h3>
+                <p>Send a message to start your conversation.</p>
+              </div>
+            }
+          }
+        </div>
+      </div>
+
+      <footer class="composer-area">
+        @if (error()) { <p class="thread-notice" role="alert">{{ error() }}</p> }
+        @if (status()) { <p class="thread-notice status" role="status">{{ status() }}</p> }
+        <form class="composer-form" (submit)="$event.preventDefault(); sendMessage()">
+          <textarea #composer rows="1" maxlength="4000" [value]="draft()" (input)="draft.set($any($event.target).value)" (keydown)="onComposerKeydown($event)" [placeholder]="'Message ' + peer.name" [attr.aria-label]="'Message ' + peer.name" aria-describedby="composer-tip"></textarea>
+          <button type="submit" class="send-button" [disabled]="sending() || !draft().trim()" [attr.aria-label]="sending() ? 'Sending message' : 'Send message'" title="Send message"><app-icon name="send" [size]="20" /></button>
+        </form>
+        <div class="composer-meta" id="composer-tip">
+          <span><kbd>Enter</kbd> to send · <kbd>Shift + Enter</kbd> for a new line</span>
+          @if (draft().length > 3600) { <span>{{ draft().length }} / 4000</span> }
+        </div>
+      </footer>
+    } @else {
+      <div class="welcome">
+        <div class="thread-empty">
+          <span class="thread-empty-mark"><app-icon name="message" [size]="29" /></span>
+          <h2>Start a conversation</h2>
+          <p>Find someone on Leafline and send a direct message.</p>
+          <button type="button" class="signup-button welcome-action" (click)="changeTab('people')"><app-icon name="users" [size]="17" /> Find people</button>
+          @if (error()) { <p class="thread-notice" role="alert">{{ error() }}</p> }
+          @if (status()) { <p class="thread-notice status" role="status">{{ status() }}</p> }
+        </div>
+      </div>
+    }
+  </main>
+
+  @if (showProfile() && activePeer(); as peer) {
+    <button type="button" class="profile-scrim" tabindex="-1" aria-label="Close contact info" (click)="toggleProfile()"></button>
+    <aside class="profile" id="contact-info" aria-label="Contact info">
+      <header class="profile-header">
+        <h2>Contact info</h2>
+        <button type="button" class="icon-button close-profile" aria-label="Close contact info" title="Close contact info" (click)="toggleProfile()"><app-icon name="x" [size]="20" /></button>
+      </header>
+      <div class="profile-content">
+        <div class="profile-card">
+          <div class="profile-cover" aria-hidden="true"></div>
+          <div class="profile-identity">
+            <div class="profile-avatar"><app-avatar [person]="peer" [size]="76" /></div>
+            <h3>{{ peer.name }}</h3>
+            <p>{{ peer.handle.startsWith('@') ? peer.handle : '@' + peer.handle }}</p>
+          </div>
+        </div>
+
+        <div class="profile-divider"></div>
+        <p class="section-label profile-label">Conversation</p>
+        <div class="profile-detail">
+          <span class="detail-icon"><app-icon name="message" [size]="19" /></span>
+          <div><strong>Direct message</strong><span>Two participants</span></div>
+        </div>
+
+        @if (isDemo()) {
+          <div class="privacy-note">
+            <app-icon name="info" [size]="17" />
+            <div><strong>Demo conversation</strong><p>Messages you send here stay in this preview.</p></div>
+          </div>
+        } @else {
+          <div class="privacy-note">
+            <app-icon name="lock" [size]="17" />
+          <div><strong>Private conversation</strong><p>Messages here are visible to you and {{ peer.name }}.</p></div>
+          </div>
+        }
+      </div>
+    </aside>
+  }
+</div>

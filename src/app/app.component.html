@@ -1,0 +1,50 @@
+@if (restoring()) {
+  <div class="splash" role="status"><span class="auth-mark"><app-icon name="logo" [size]="28" /></span><span>Opening Leafline…</span></div>
+} @else if (user(); as signedInUser) {
+  <app-chat [user]="signedInUser" (leave)="logout()" (expired)="expireSession()" />
+} @else {
+  <app-chat [user]="demoUser" [isDemo]="true" (leave)="openAuth('login')" (createAccount)="openAuth('register')" />
+}
+
+@if (sessionNotice()) {
+  <div class="session-notice" role="alert">
+    <app-icon name="info" [size]="18" /> {{ sessionNotice() }}
+    <button type="button" aria-label="Dismiss message" (click)="sessionNotice.set('')"><app-icon name="x" [size]="17" /></button>
+  </div>
+}
+
+<dialog #authDialog class="auth-dialog" aria-labelledby="auth-title" (cancel)="preventCloseWhilePending($event)">
+  <button type="button" class="auth-close" aria-label="Close account form" [disabled]="authPending()" (click)="closeAuth()"><app-icon name="x" [size]="21" /></button>
+  <div class="auth-brand"><span class="auth-mark"><app-icon name="logo" [size]="24" /></span><span>leafline<span class="auth-dot">.</span></span></div>
+  <header class="auth-header">
+    <h1 id="auth-title">{{ authMode() === 'register' ? 'Create your account' : 'Welcome back' }}</h1>
+    <p>{{ authMode() === 'register' ? 'Find your people and start a conversation.' : 'Log in to pick up your conversations.' }}</p>
+  </header>
+
+  <form #authForm class="auth-form" (submit)="submitAuth($event)" [attr.aria-busy]="authPending()">
+    @if (authMode() === 'register') {
+      <label for="auth-name">Display name</label>
+      <input id="auth-name" name="name" autocomplete="name" maxlength="60" minlength="2" placeholder="Alex Morgan" required>
+    }
+    <label for="auth-email">Email address</label>
+    <input id="auth-email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" required>
+    <label for="auth-password">Password</label>
+    <div class="password-field">
+      <input id="auth-password" name="password" [type]="showPassword() ? 'text' : 'password'" [attr.autocomplete]="authMode() === 'register' ? 'new-password' : 'current-password'" [attr.minlength]="authMode() === 'register' ? 8 : null" maxlength="128" [attr.aria-describedby]="authMode() === 'register' ? 'password-help' : null" required>
+      <button type="button" (click)="showPassword.set(!showPassword())" [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"><app-icon [name]="showPassword() ? 'eye-off' : 'eye'" [size]="19" /></button>
+    </div>
+    @if (authMode() === 'register') { <p class="auth-help" id="password-help">Use at least 8 characters.</p> }
+    @if (authError()) { <p class="auth-error" role="alert">{{ authError() }}</p> }
+    <button type="submit" class="auth-submit" [disabled]="authPending()">
+      {{ authPending() ? 'Please wait…' : authMode() === 'register' ? 'Create account' : 'Log in' }}
+    </button>
+  </form>
+
+  <p class="auth-switch">
+    @if (authMode() === 'register') {
+      Already have an account? <button type="button" [disabled]="authPending()" (click)="changeMode('login')">Log in</button>
+    } @else {
+      New to Leafline? <button type="button" [disabled]="authPending()" (click)="changeMode('register')">Create account</button>
+    }
+  </p>
+</dialog>
